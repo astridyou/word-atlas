@@ -2396,7 +2396,7 @@ code {
   min-width: 3.2em;
   padding: 0 6px;
   border-bottom: 2.5px solid var(--terra);
-  color: var(--terra-ink);
+  color: var(--sage-ink);
   font-weight: 600;
   line-height: 1.2;
 }
@@ -2626,8 +2626,10 @@ code {
 }
 
 .feedback {
-  position: sticky;
-  bottom: 0;
+  position: fixed;
+  top: 10px;
+  left: 0;
+  right: 0;
   z-index: 10;
   margin: 0 calc(-1 * var(--gutter)) -40px;
   padding: 0 var(--gutter) env(safe-area-inset-bottom);

@@ -10,20 +10,40 @@ const IRREGULAR = new Map(
 export function headwordPattern(word: string) {
   const w = word.trim().toLowerCase();
   const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  if (/\s/.test(w)) return new RegExp(`(?<![A-Za-z])(${w.split(/\s+/).map(esc).join("\\s+")})(?![A-Za-z])`, "i");
+  if (/\s/.test(w))
+    return new RegExp(
+      `(?<![A-Za-z])(${w.split(/\s+/).map(esc).join("\\s+")})(?![A-Za-z])`,
+      "i",
+    );
   const irregular = IRREGULAR.get(w);
-  if (irregular) return new RegExp(`(?<![A-Za-z])((?:${[w, ...irregular].map(esc).join("|")})[a-z]{0,3})(?![A-Za-z])`, "i");
+  if (irregular)
+    return new RegExp(
+      `(?<![A-Za-z])((?:${[w, ...irregular].map(esc).join("|")})[a-z]{0,3})(?![A-Za-z])`,
+      "i",
+    );
   let stem = w;
   if (w.length > 3 && /[^aeiou]y$|e$/.test(w)) stem = w.slice(0, -1);
   // spin → spinning, stop → stopped
-  const double = /[^aeiou][aeiou][bdgmnprt]$/.test(w) ? `${esc(w.slice(-1))}?` : "";
-  return new RegExp(`(?<![A-Za-z])(${esc(stem)}${double}[a-z]{0,4})(?![A-Za-z])`, "i");
+  const double = /[^aeiou][aeiou][bdgmnprt]$/.test(w)
+    ? `${esc(w.slice(-1))}?`
+    : "";
+  return new RegExp(
+    `(?<![A-Za-z])(${esc(stem)}${double}[a-z]{0,4})(?![A-Za-z])`,
+    "i",
+  );
 }
 
-export function splitHighlight(sentence: string, word: string): [string, string, string] | null {
+export function splitHighlight(
+  sentence: string,
+  word: string,
+): [string, string, string] | null {
   const m = headwordPattern(word).exec(sentence);
   if (!m) return null;
-  return [sentence.slice(0, m.index), m[0], sentence.slice(m.index + m[0].length)];
+  return [
+    sentence.slice(0, m.index),
+    m[0],
+    sentence.slice(m.index + m[0].length),
+  ];
 }
 
 export function gap(sentence: string, word: string) {
@@ -42,10 +62,14 @@ export const normalize = (s: string) =>
 
 export function shuffle<T>(xs: T[], seed = Math.random() * 2 ** 31): T[] {
   const out = [...xs];
-  let x = Math.floor(seed) || 1;
+  // 对 seed 进行 MurmurHash3 风格的位混合，彻底打散小整数和 0
+  let x = (Math.floor(seed) ^ 0xdeadbeef) >>> 0;
+  x = Math.imul(x ^ (x >>> 16), 0x85ebca6b) >>> 0;
+  x = Math.imul(x ^ (x >>> 13), 0xc2b2ae35) >>> 0;
+  x = (x ^ (x >>> 16)) >>> 0 || 1;
+
   for (let i = out.length - 1; i > 0; i--) {
     x = (Math.imul(1664525, x) + 1013904223) >>> 0;
-    // Scale the whole 32-bit state: the low bits of this LCG just alternate.
     const j = Math.floor((x / 2 ** 32) * (i + 1));
     [out[i], out[j]] = [out[j], out[i]];
   }
@@ -54,7 +78,8 @@ export function shuffle<T>(xs: T[], seed = Math.random() * 2 ** 31): T[] {
 
 export function hashSeed(s: string) {
   let h = 2166136261;
-  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  for (let i = 0; i < s.length; i++)
+    h = Math.imul(h ^ s.charCodeAt(i), 16777619);
   return h >>> 0;
 }
 
