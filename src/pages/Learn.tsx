@@ -132,9 +132,62 @@ function Intro({ step }: { step: Step }) {
   const { entry } = useEntry(step.id);
   const settings = useStore((s) => s.settings);
   const elapsed = useStepTimer();
+  // useEffect(() => {
+  //   if (entry && settings.autoplay)
+  //     void play(atlas.audio(entry, settings.accent), entry.w, settings.accent);
+  // }, [entry, atlas, settings.autoplay, settings.accent]);
   useEffect(() => {
-    if (entry && settings.autoplay)
-      void play(atlas.audio(entry, settings.accent), entry.w, settings.accent);
+    if (!entry || !settings.autoplay) return;
+
+    let cancelled = false;
+    let timer: number | undefined;
+    let resolveWait: (() => void) | undefined;
+
+    // 新增：可随时中断的停顿函式
+    const wait = (ms: number) =>
+      new Promise<void>((resolve) => {
+        resolveWait = resolve;
+        timer = window.setTimeout(() => {
+          timer = undefined;
+          resolveWait = undefined;
+          resolve();
+        }, ms);
+      });
+
+    const exUrls = [atlas.audio(entry, "ex"), atlas.audio(entry, "ex2")]; // 新增：取前两个例句音讯
+    const examples = entry.ex.slice(0, 2); // 新增：取前两个例句
+
+    const playSequence = async () => {
+      // 保留：先读单词
+      await play(atlas.audio(entry, settings.accent), entry.w, settings.accent);
+      if (cancelled || examples.length === 0) return;
+
+      await wait(300); // 新增：单词与例句之间的停顿（300ms）
+      if (cancelled) return;
+
+      // 新增：依序读前两个例句
+      for (let i = 0; i < examples.length; i++) {
+        if (cancelled) return;
+        const ex = examples[i];
+        const url = exUrls[i] ?? null;
+        const exAccent = i === 1 && exUrls[1] ? "us" : settings.accent;
+        await play(url, ex.en, exAccent);
+        if (cancelled) return;
+
+        if (i < examples.length - 1) {
+          await wait(300); // 新增：两个例句之间的停顿（300ms）
+        }
+      }
+    };
+
+    void playSequence();
+
+    return () => {
+      cancelled = true;
+      if (timer !== undefined) window.clearTimeout(timer); // 新增：离开时清计时器
+      if (resolveWait) resolveWait(); // 新增：唤醒还在等 wait 的流程并让它因 cancelled 退出
+      stopAudio();
+    };
   }, [entry, atlas, settings.autoplay, settings.accent]);
   const next = useCallback(() => {
     stopAudio();
